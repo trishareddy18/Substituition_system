@@ -1,0 +1,91 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: smartsub_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-smart_substitution_db}
+      MYSQL_USER: ${MYSQL_USER:-smartsub_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  python_service:
+    build:
+      context: ./python_service
+      dockerfile: Dockerfile
+    container_name: smartsub_python
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-smartsub_app}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-smart_substitution_db}?charset=utf8mb4
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smartsub_api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      python_service:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      DB_CONNECTION_STRING: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-smart_substitution_db};User=${MYSQL_USER:-smartsub_app};Password=${MYSQL_PASSWORD};
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      PYTHON_SERVICE_URL: http://python_service:8000
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5200,http://127.0.0.1:5200}
+    ports:
+      - "5100:5100"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5100/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: smartsub_web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      API_BASE_URL: http://backend:5100
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-http://localhost:5100}
+    ports:
+      - "5200:5200"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5200/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mysql_data:

@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "Departments";
+    JsonElement depts = ViewBag.Departments is JsonElement je ? je : default;
+}
+<h3 class="fw-bold mb-4">Departments</h3>
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold mb-3">Add Department</h6>
+            <form method="post" asp-action="CreateDepartment">
+                <div class="mb-2"><label class="form-label small">Code</label><input name="code" class="form-control" required placeholder="e.g. MECH" /></div>
+                <div class="mb-3"><label class="form-label small">Name</label><input name="name" class="form-control" required placeholder="Mechanical Engineering" /></div>
+                <button type="submit" class="btn btn-primary w-100">Add Department</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm">
+            <table class="table table-hover mb-0">
+                <thead class="table-light"><tr><th>Code</th><th>Name</th></tr></thead>
+                <tbody>
+                    @if (depts.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var d in depts.EnumerateArray())
+                        {
+                            <tr><td><span class="badge bg-dark">@d.GetProperty("code").GetString()</span></td><td>@d.GetProperty("name").GetString()</td></tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

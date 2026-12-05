@@ -1,0 +1,32 @@
+@{
+    ViewData["Title"] = "System Notifications";
+    JsonElement notifs = ViewBag.Notifications is JsonElement je ? je : default;
+}
+<h3 class="fw-bold mb-4">System Notification Log</h3>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light"><tr><th>Time</th><th>User ID</th><th>Type</th><th>Priority</th><th>Title</th><th>Message</th></tr></thead>
+            <tbody>
+                @if (notifs.ValueKind == JsonValueKind.Array && notifs.GetArrayLength() > 0)
+                {
+                    foreach (var n in notifs.EnumerateArray())
+                    {
+                        <tr>
+                            <td class="small text-muted">@n.GetProperty("createdAt").GetString()</td>
+                            <td>@n.GetProperty("userId").GetInt32()</td>
+                            <td><span class="badge bg-secondary">@n.GetProperty("notificationType").GetString()</span></td>
+                            <td><span class="badge @(n.GetProperty("priority").GetString() == "URGENT" ? "badge-urgent" : "bg-info text-dark")">@n.GetProperty("priority").GetString()</span></td>
+                            <td class="fw-semibold small">@n.GetProperty("title").GetString()</td>
+                            <td class="small">@n.GetProperty("message").GetString()</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">No notifications logged yet.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

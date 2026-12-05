@@ -1,0 +1,35 @@
+@{
+    ViewData["Title"] = "Emergency Requests";
+    JsonElement reqs = ViewBag.Requests is JsonElement je ? je : default;
+}
+<h3 class="fw-bold mb-4 text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Emergency Substitution Requests</h3>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light"><tr><th>ID</th><th>Date</th><th>Period</th><th>Class</th><th>Subject</th><th>Original Teacher</th><th>Assigned Substitute</th><th>Status</th></tr></thead>
+            <tbody>
+                @if (reqs.ValueKind == JsonValueKind.Array && reqs.GetArrayLength() > 0)
+                {
+                    foreach (var r in reqs.EnumerateArray())
+                    {
+                        var status = r.GetProperty("status").GetString();
+                        <tr>
+                            <td>#@r.GetProperty("id").GetInt32()</td>
+                            <td>@r.GetProperty("substitutionDate").GetString()</td>
+                            <td>P@r.GetProperty("periodNumber").GetInt32()</td>
+                            <td>@r.GetProperty("className").GetString()</td>
+                            <td>@r.GetProperty("subjectName").GetString()</td>
+                            <td>@r.GetProperty("originalTeacherName").GetString()</td>
+                            <td class="fw-semibold text-success">@(r.GetProperty("assignedTeacherName").ValueKind == JsonValueKind.String ? r.GetProperty("assignedTeacherName").GetString() : "-")</td>
+                            <td><span class="badge @(status == "ASSIGNED" ? "badge-assigned" : "badge-urgent")">@status</span></td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">No emergency requests.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "Absence Management";
+    JsonElement absences = ViewBag.Absences is JsonElement je ? je : default;
+}
+<h3 class="fw-bold mb-4">Teacher Absence Requests</h3>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light"><tr><th>ID</th><th>Teacher</th><th>Date</th><th>Type</th><th>Reason</th><th>Status</th><th>Reported At</th></tr></thead>
+            <tbody>
+                @if (absences.ValueKind == JsonValueKind.Array && absences.GetArrayLength() > 0)
+                {
+                    foreach (var a in absences.EnumerateArray())
+                    {
+                        <tr>
+                            <td>#@a.GetProperty("id").GetInt32()</td>
+                            <td class="fw-semibold">@a.GetProperty("teacherName").GetString()</td>
+                            <td>@a.GetProperty("absenceDate").GetString()</td>
+                            <td><span class="badge @(a.GetProperty("requestType").GetString() == "EMERGENCY" ? "badge-urgent" : "bg-info text-dark")">@a.GetProperty("requestType").GetString()</span></td>
+                            <td class="small">@(a.GetProperty("reason").ValueKind == JsonValueKind.String ? a.GetProperty("reason").GetString() : "-")</td>
+                            <td><span class="badge badge-assigned">@a.GetProperty("status").GetString()</span></td>
+                            <td class="small text-muted">@a.GetProperty("createdAt").GetString()</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">No absence requests recorded.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

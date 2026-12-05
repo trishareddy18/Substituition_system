@@ -1,0 +1,271 @@
+@{
+    ViewData["Title"] = "Teacher Dashboard";
+    JsonElement dash = ViewBag.Dashboard is JsonElement je ? je : default;
+    var hasDash = dash.ValueKind == JsonValueKind.Object;
+    var targetDate = hasDash && dash.TryGetProperty("targetDate", out var td) ? td.GetString() : DateTime.Today.ToString("yyyy-MM-dd");
+    var dayName = hasDash && dash.TryGetProperty("dayName", out var dn) ? dn.GetString() : DateTime.Today.DayOfWeek.ToString();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0">Teacher Dashboard</h3>
+        <span class="text-muted small">@dayName, @targetDate</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-warning fw-semibold" data-bs-toggle="modal" data-bs-target="#plannedAbsenceModal">
+            <i class="bi bi-calendar-x me-1"></i> Report Planned Absence
+        </button>
+        <button class="btn btn-danger fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#emergencyModal">
+            <i class="bi bi-lightning-charge-fill me-1"></i> REQUEST INSTANT SUBSTITUTION
+        </button>
+    </div>
+</div>
+
+<!-- Pending Substitution Invitations (FCFS) -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-inbox-fill text-primary me-2"></i>Pending Substitution Requests (FCFS)</h5>
+        <span class="badge bg-warning text-dark">First Come First Serve</span>
+    </div>
+    <div class="card-body">
+        @if (hasDash && dash.TryGetProperty("pendingInvitations", out var pend) && pend.GetArrayLength() > 0)
+        {
+            <div class="row g-3">
+                @foreach (var r in pend.EnumerateArray())
+                {
+                    var reqType = r.GetProperty("requestType").GetString();
+                    var isUrgent = reqType == "EMERGENCY" || reqType == "RESUBSTITUTION";
+                    <div class="col-md-6">
+                        <div class="card h-100 @(isUrgent ? "border-danger border-2" : "border-warning")">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="badge @(isUrgent ? "badge-urgent" : "badge-pending")">
+                                        @(reqType == "EMERGENCY" ? "URGENT SUBSTITUTION REQUEST!" : reqType == "RESUBSTITUTION" ? "URGENT RE-SUBSTITUTION!" : "SUBSTITUTION REQUEST")
+                                    </span>
+                                    <small class="text-muted">Req #@r.GetProperty("requestId").GetInt32()</small>
+                                </div>
+                                <h6 class="fw-bold mb-1">@r.GetProperty("className").GetString() — @r.GetProperty("subjectName").GetString()</h6>
+                                <p class="small mb-2 text-secondary">
+                                    <strong>Original Teacher:</strong> @r.GetProperty("originalTeacherName").GetString()<br />
+                                    <strong>Date:</strong> @r.GetProperty("substitutionDate").GetString() |
+                                    <strong>Period:</strong> @r.GetProperty("periodNumber").GetInt32() (@r.GetProperty("startTime").GetString() - @r.GetProperty("endTime").GetString())<br />
+                                    <strong>Room:</strong> @r.GetProperty("classroom").GetString()
+                                </p>
+                                <div class="d-flex gap-2">
+                                    <form method="post" asp-action="AcceptRequest" class="flex-grow-1">
+                                        <input type="hidden" name="requestId" value="@r.GetProperty("requestId").GetInt32()" />
+                                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                                            <i class="bi bi-check-lg me-1"></i> ACCEPT
+                                        </button>
+                                    </form>
+                                    <form method="post" asp-action="RejectRequest" class="flex-grow-1">
+                                        <input type="hidden" name="requestId" value="@r.GetProperty("requestId").GetInt32()" />
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+                                            <i class="bi bi-x-lg me-1"></i> REJECT
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="text-muted text-center py-3">No pending substitution requests right now.</div>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Today's Timetable -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-calendar-day text-info me-2"></i>Today's Timetable (@dayName)</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Period</th>
+                                <th>Time</th>
+                                <th>Class</th>
+                                <th>Subject</th>
+                                <th>Room</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (hasDash && dash.TryGetProperty("mySchedule", out var sched) && sched.GetArrayLength() > 0)
+                            {
+                                foreach (var s in sched.EnumerateArray())
+                                {
+                                    <tr>
+                                        <td><span class="badge bg-dark">P@s.GetProperty("periodNumber").GetInt32()</span></td>
+                                        <td class="small">@s.GetProperty("startTime").GetString() - @s.GetProperty("endTime").GetString()</td>
+                                        <td class="fw-semibold">@s.GetProperty("className").GetString()</td>
+                                        <td>@s.GetProperty("subjectName").GetString()</td>
+                                        <td><span class="badge bg-light text-dark border">@s.GetProperty("classroom").GetString()</span></td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr><td colspan="5" class="text-center text-muted py-3">No regular classes scheduled today.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Accepted Substitutions (with Re-substitution button) -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-check2-circle text-success me-2"></i>My Accepted Substitutions</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date / Period</th>
+                                <th>Class & Subject</th>
+                                <th>For</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (hasDash && dash.TryGetProperty("acceptedSubstitutions", out var acc) && acc.GetArrayLength() > 0)
+                            {
+                                foreach (var a in acc.EnumerateArray())
+                                {
+                                    <tr>
+                                        <td class="small">
+                                            <strong>@a.GetProperty("substitutionDate").GetString()</strong><br />
+                                            P@a.GetProperty("periodNumber").GetInt32() (@a.GetProperty("startTime").GetString())
+                                        </td>
+                                        <td class="small">
+                                            <span class="fw-semibold">@a.GetProperty("className").GetString()</span><br />
+                                            @a.GetProperty("subjectName").GetString()
+                                        </td>
+                                        <td class="small">@a.GetProperty("originalTeacherName").GetString()</td>
+                                        <td>
+                                            <button type="button" class="btn btn-outline-danger btn-sm"
+                                                    onclick="openResubModal(@a.GetProperty("assignmentId").GetInt32(), '@a.GetProperty("className").GetString() - @a.GetProperty("subjectName").GetString()')">
+                                                Request Replacement
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3">No active accepted substitutions.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Planned Absence Modal -->
+<div class="modal fade" id="plannedAbsenceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-action="ReportPlannedAbsence" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Report Planned Absence</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Absence Date</label>
+                    <input type="date" name="absenceDate" class="form-control" value="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Reason (Optional)</label>
+                    <textarea name="reason" class="form-control" rows="2" placeholder="e.g. Medical appointment, conference"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-warning fw-semibold">Submit Absence &amp; Notify Free Teachers</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Emergency Instant Substitution Modal -->
+<div class="modal fade" id="emergencyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-action="RequestEmergency" class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-lightning-charge-fill me-1"></i>Request Instant Substitution</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Date</label>
+                    <input type="date" name="substitutionDate" class="form-control" value="@targetDate" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Period Number</label>
+                    <select name="periodNumber" class="form-select" required>
+                        @for (int p = 1; p <= 6; p++)
+                        {
+                            <option value="@p">Period @p</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Reason (Optional)</label>
+                    <input type="text" name="reason" class="form-control" placeholder="e.g. Sudden emergency / urgent meeting" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger fw-bold">Send Urgent Alert Now</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Re-substitution Modal -->
+<div class="modal fade" id="resubModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-action="RequestResubstitution" class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title fw-bold">Request Replacement for Assigned Class</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="assignmentId" id="resubAssignmentId" />
+                <p class="small">Class: <strong id="resubClassLabel"></strong></p>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Reason for Re-substitution</label>
+                    <input type="text" name="reason" class="form-control" placeholder="e.g. Urgent personal work" required />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger fw-semibold">Request Replacement</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openResubModal(assignmentId, label) {
+            document.getElementById('resubAssignmentId').value = assignmentId;
+            document.getElementById('resubClassLabel').textContent = label;
+            new bootstrap.Modal(document.getElementById('resubModal')).show();
+        }
+    </script>
+}

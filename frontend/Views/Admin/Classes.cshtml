@@ -1,0 +1,41 @@
+@{
+    ViewData["Title"] = "Classes";
+    JsonElement classes = ViewBag.Classes is JsonElement je ? je : default;
+    JsonElement depts = ViewBag.Departments is JsonElement de ? de : default;
+}
+<h3 class="fw-bold mb-4">Classes &amp; Sections</h3>
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold mb-3">Add Class</h6>
+            <form method="post" asp-action="CreateClass">
+                <div class="mb-2"><label class="form-label small">Class Name</label><input name="className" class="form-control" required placeholder="e.g. CSE 7A" /></div>
+                <div class="mb-2"><label class="form-label small">Section</label><input name="section" class="form-control" required placeholder="A" /></div>
+                <div class="mb-2"><label class="form-label small">Semester</label><input type="number" name="semester" class="form-control" value="5" required /></div>
+                <div class="mb-2"><label class="form-label small">Default Room</label><input name="defaultRoom" class="form-control" required placeholder="CS-401" /></div>
+                <div class="mb-3"><label class="form-label small">Department</label>
+                    <select name="departmentId" class="form-select">
+                        @if (depts.ValueKind == JsonValueKind.Array) { foreach (var d in depts.EnumerateArray()) { <option value="@d.GetProperty("id").GetInt32()">@d.GetProperty("code").GetString()</option> } }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Add Class</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm">
+            <table class="table table-hover mb-0">
+                <thead class="table-light"><tr><th>Class Name</th><th>Section</th><th>Semester</th><th>Default Room</th></tr></thead>
+                <tbody>
+                    @if (classes.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var c in classes.EnumerateArray())
+                        {
+                            <tr><td class="fw-semibold">@c.GetProperty("className").GetString()</td><td>@c.GetProperty("section").GetString()</td><td>@c.GetProperty("semester").GetInt32()</td><td>@c.GetProperty("defaultRoom").GetString()</td></tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

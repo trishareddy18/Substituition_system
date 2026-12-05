@@ -1,0 +1,130 @@
+@{
+    ViewData["Title"] = "Substitution History";
+    JsonElement historyData = ViewBag.HistoryData is JsonElement he ? he : default;
+    var hasData = historyData.ValueKind == JsonValueKind.Object;
+    var items = hasData && historyData.TryGetProperty("items", out var it) ? it : default;
+    var dateRangeLabel = hasData && historyData.TryGetProperty("dateRangeLabel", out var drl) ? drl.GetString() : "All Time";
+
+    var search = ViewBag.Search as string ?? "";
+    var requestType = ViewBag.RequestType as string ?? "";
+    var status = ViewBag.Status as string ?? "";
+    var actionFilter = ViewBag.ActionFilter as string ?? "";
+    var sortBy = ViewBag.SortBy as string ?? "timestamp";
+    var sortDir = ViewBag.SortDir as string ?? "desc";
+    var startDate = ViewBag.StartDate as string ?? "";
+    var endDate = ViewBag.EndDate as string ?? "";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0">Substitution Audit History</h3>
+        <span class="text-muted small">Range: <strong>@dateRangeLabel</strong></span>
+    </div>
+</div>
+
+<form method="get" asp-action="History" class="card border-0 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small mb-1">Search (Teacher, Class, Subject, Details)</label>
+            <input type="text" name="search" value="@search" class="form-control form-control-sm" placeholder="Search..." />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Request Type</label>
+            <select name="requestType" class="form-select form-select-sm">
+                <option value="">All Types</option>
+                <option value="PLANNED" selected="@(requestType == "PLANNED")">Planned</option>
+                <option value="EMERGENCY" selected="@(requestType == "EMERGENCY")">Emergency</option>
+                <option value="RESUBSTITUTION" selected="@(requestType == "RESUBSTITUTION")">Re-substitution</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Status</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">All Statuses</option>
+                <option value="ASSIGNED" selected="@(status == "ASSIGNED")">Assigned</option>
+                <option value="PENDING" selected="@(status == "PENDING")">Pending</option>
+                <option value="REPLACEMENT_REQUIRED" selected="@(status == "REPLACEMENT_REQUIRED")">Replacement Required</option>
+                <option value="UNASSIGNED" selected="@(status == "UNASSIGNED")">Unassigned</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">From Date</label>
+            <input type="date" name="startDate" value="@startDate" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">To Date</label>
+            <input type="date" name="endDate" value="@endDate" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Sort By</label>
+            <select name="sortBy" class="form-select form-select-sm">
+                <option value="timestamp" selected="@(sortBy == "timestamp")">Timestamp</option>
+                <option value="date" selected="@(sortBy == "date")">Class Date</option>
+                <option value="period" selected="@(sortBy == "period")">Period</option>
+                <option value="type" selected="@(sortBy == "type")">Request Type</option>
+                <option value="status" selected="@(sortBy == "status")">Status</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Order</label>
+            <select name="sortDir" class="form-select form-select-sm">
+                <option value="desc" selected="@(sortDir == "desc")">Newest / Desc</option>
+                <option value="asc" selected="@(sortDir == "asc")">Oldest / Asc</option>
+            </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-search me-1"></i>Filter History</button>
+            <a asp-action="History" class="btn btn-outline-secondary btn-sm">Reset</a>
+        </div>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Date &amp; Period</th>
+                        <th>Class &amp; Subject</th>
+                        <th>Original Teacher</th>
+                        <th>Assigned Substitute</th>
+                        <th>Previous Substitute</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Action / Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (items.ValueKind == JsonValueKind.Array && items.GetArrayLength() > 0)
+                    {
+                        foreach (var h in items.EnumerateArray())
+                        {
+                            var st = h.GetProperty("assignmentStatus").GetString();
+                            var bc = st == "ASSIGNED" ? "badge-assigned" : st == "PENDING" ? "badge-pending" : "badge-unassigned";
+                            <tr>
+                                <td class="small text-muted">@h.GetProperty("assignmentTimestamp").GetString()</td>
+                                <td class="small"><strong>@h.GetProperty("date").GetString()</strong><br />Period @h.GetProperty("period").GetInt32()</td>
+                                <td class="small"><strong>@h.GetProperty("className").GetString()</strong><br />@h.GetProperty("subjectName").GetString()</td>
+                                <td>@h.GetProperty("originalTeacher").GetString()</td>
+                                <td class="fw-semibold text-success">@h.GetProperty("assignedSubstitute").GetString()</td>
+                                <td class="text-muted small">@h.GetProperty("previousSubstitute").GetString()</td>
+                                <td><span class="badge bg-secondary">@h.GetProperty("requestType").GetString()</span></td>
+                                <td><span class="badge @bc">@st</span></td>
+                                <td class="small">
+                                    <span class="badge bg-dark mb-1">@h.GetProperty("action").GetString()</span>
+                                    <div class="text-muted">@h.GetProperty("details").GetString()</div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="9" class="text-center text-muted py-4">No history entries match your criteria.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

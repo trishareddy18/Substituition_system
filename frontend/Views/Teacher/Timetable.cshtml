@@ -1,0 +1,54 @@
+@{
+    ViewData["Title"] = "My Timetable";
+    JsonElement tt = ViewBag.Timetable is JsonElement je ? je : default;
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">My Weekly Timetable</h3>
+    <form method="get" class="d-flex gap-2">
+        <input type="date" name="date" value="@ViewBag.SelectedDate" class="form-control form-control-sm" />
+        <button type="submit" class="btn btn-primary btn-sm">Check Date</button>
+        <a asp-action="Timetable" class="btn btn-outline-secondary btn-sm">Full Week</a>
+    </form>
+</div>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Day</th><th>Period</th><th>Time</th><th>Class</th><th>Subject</th><th>Room</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    @if (tt.ValueKind == JsonValueKind.Array && tt.GetArrayLength() > 0)
+                    {
+                        foreach (var item in tt.EnumerateArray())
+                        {
+                            var isSub = item.GetProperty("isSubstituted").GetBoolean();
+                            <tr>
+                                <td class="fw-semibold">@item.GetProperty("dayOfWeek").GetString()</td>
+                                <td>P@item.GetProperty("periodNumber").GetInt32()</td>
+                                <td class="small">@item.GetProperty("startTime").GetString() - @item.GetProperty("endTime").GetString()</td>
+                                <td>@item.GetProperty("className").GetString()</td>
+                                <td>@item.GetProperty("subjectName").GetString()</td>
+                                <td>@item.GetProperty("classroom").GetString()</td>
+                                <td>
+                                    @if (isSub)
+                                    {
+                                        <span class="badge badge-updated">Sub: @item.GetProperty("substituteTeacherName").GetString()</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-assigned">Scheduled</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">No timetable entries found.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

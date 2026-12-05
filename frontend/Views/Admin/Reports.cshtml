@@ -1,0 +1,514 @@
+@{
+    ViewData["Title"] = "Advanced Reports & Analytics";
+    JsonElement analytics = ViewBag.Analytics is JsonElement ae ? ae : default;
+    JsonElement teacherActivity = ViewBag.TeacherActivity is JsonElement tae ? tae : default;
+    JsonElement depts = ViewBag.Departments is JsonElement de ? de : default;
+    JsonElement classes = ViewBag.Classes is JsonElement ce ? ce : default;
+    JsonElement teachers = ViewBag.Teachers is JsonElement te ? te : default;
+    JsonElement subjects = ViewBag.Subjects is JsonElement se ? se : default;
+
+    var hasAnalytics = analytics.ValueKind == JsonValueKind.Object;
+    var summary = hasAnalytics && analytics.TryGetProperty("summary", out var sm) ? sm : default;
+    var charts = hasAnalytics && analytics.TryGetProperty("charts", out var ch) ? ch : default;
+    var insights = hasAnalytics && analytics.TryGetProperty("insights", out var ins) ? ins : default;
+    var records = hasAnalytics && analytics.TryGetProperty("records", out var recs) ? recs : default;
+    var dateRangeLabel = hasAnalytics && analytics.TryGetProperty("dateRangeLabel", out var drl) ? drl.GetString() : "All Time";
+
+    int SumInt(string p) => summary.ValueKind == JsonValueKind.Object && summary.TryGetProperty(p, out var v) ? v.GetInt32() : 0;
+    double SumDbl(string p) => summary.ValueKind == JsonValueKind.Object && summary.TryGetProperty(p, out var v) ? v.GetDouble() : 0;
+
+    var preset = ViewBag.Preset as string ?? "";
+    var startDate = ViewBag.StartDate as string ?? "";
+    var endDate = ViewBag.EndDate as string ?? "";
+    int? selDept = ViewBag.DepartmentId as int?;
+    int? selClass = ViewBag.ClassId as int?;
+    int? selTeacher = ViewBag.TeacherId as int?;
+    int? selSubject = ViewBag.SubjectId as int?;
+    var selType = ViewBag.RequestType as string ?? "";
+    var selStatus = ViewBag.Status as string ?? "";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0">Advanced Reports &amp; Analytics</h3>
+        <span class="text-muted small">Active Range: <strong>@dateRangeLabel</strong></span>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="ExportPdf"
+           asp-route-preset="@preset" asp-route-startDate="@startDate" asp-route-endDate="@endDate"
+           asp-route-departmentId="@selDept" asp-route-classId="@selClass" asp-route-teacherId="@selTeacher"
+           asp-route-subjectId="@selSubject" asp-route-requestType="@selType" asp-route-status="@selStatus"
+           class="btn btn-danger btn-sm fw-semibold">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
+        </a>
+        <a asp-action="ExportExcel"
+           asp-route-preset="@preset" asp-route-startDate="@startDate" asp-route-endDate="@endDate"
+           asp-route-departmentId="@selDept" asp-route-classId="@selClass" asp-route-teacherId="@selTeacher"
+           asp-route-subjectId="@selSubject" asp-route-requestType="@selType" asp-route-status="@selStatus"
+           class="btn btn-success btn-sm fw-semibold">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i>Download Excel
+        </a>
+    </div>
+</div>
+
+<!-- Date Presets & Multi-Dimensional Filter Panel -->
+<div class="card border-0 shadow-sm p-3 mb-4">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @{
+            var presets = new (string Key, string Label)[]
+            {
+                ("", "All Time"),
+                ("today", "Today"),
+                ("yesterday", "Yesterday"),
+                ("last7days", "Last 7 Days"),
+                ("last30days", "Last 30 Days"),
+                ("thismonth", "This Month")
+            };
+        }
+        @foreach (var p in presets)
+        {
+            <a asp-action="Reports"
+               asp-route-preset="@p.Key"
+               asp-route-departmentId="@selDept" asp-route-classId="@selClass" asp-route-teacherId="@selTeacher"
+               asp-route-subjectId="@selSubject" asp-route-requestType="@selType" asp-route-status="@selStatus"
+               class="btn btn-sm @(preset == p.Key ? "btn-primary" : "btn-outline-secondary")">
+                @p.Label
+            </a>
+        }
+    </div>
+
+    <form method="get" asp-action="Reports" class="row g-2 align-items-end">
+        <input type="hidden" name="preset" value="custom" />
+        <div class="col-md-2">
+            <label class="form-label small mb-1">From Date</label>
+            <input type="date" name="startDate" value="@startDate" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">To Date</label>
+            <input type="date" name="endDate" value="@endDate" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Department</label>
+            <select name="departmentId" class="form-select form-select-sm">
+                <option value="">All Departments</option>
+                @if (depts.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var d in depts.EnumerateArray())
+                    {
+                        var did = d.GetProperty("id").GetInt32();
+                        <option value="@did" selected="@(selDept == did)">@d.GetProperty("code").GetString() - @d.GetProperty("name").GetString()</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Class</label>
+            <select name="classId" class="form-select form-select-sm">
+                <option value="">All Classes</option>
+                @if (classes.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var c in classes.EnumerateArray())
+                    {
+                        var cid = c.GetProperty("id").GetInt32();
+                        <option value="@cid" selected="@(selClass == cid)">@c.GetProperty("className").GetString()</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Teacher</label>
+            <select name="teacherId" class="form-select form-select-sm">
+                <option value="">All Teachers</option>
+                @if (teachers.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var t in teachers.EnumerateArray())
+                    {
+                        var tid = t.GetProperty("id").GetInt32();
+                        <option value="@tid" selected="@(selTeacher == tid)">@t.GetProperty("fullName").GetString()</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Subject</label>
+            <select name="subjectId" class="form-select form-select-sm">
+                <option value="">All Subjects</option>
+                @if (subjects.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var s in subjects.EnumerateArray())
+                    {
+                        var sid = s.GetProperty("id").GetInt32();
+                        <option value="@sid" selected="@(selSubject == sid)">@s.GetProperty("subjectName").GetString()</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Substitution Type</label>
+            <select name="requestType" class="form-select form-select-sm">
+                <option value="">All Types</option>
+                <option value="PLANNED" selected="@(selType == "PLANNED")">Planned</option>
+                <option value="EMERGENCY" selected="@(selType == "EMERGENCY")">Emergency</option>
+                <option value="RESUBSTITUTION" selected="@(selType == "RESUBSTITUTION")">Re-substitution</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Assignment Status</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">All Statuses</option>
+                <option value="ASSIGNED" selected="@(selStatus == "ASSIGNED")">Assigned</option>
+                <option value="PENDING" selected="@(selStatus == "PENDING")">Pending</option>
+                <option value="UNASSIGNED" selected="@(selStatus == "UNASSIGNED")">Unassigned</option>
+                <option value="REPLACEMENT_REQUIRED" selected="@(selStatus == "REPLACEMENT_REQUIRED")">Replacement Required</option>
+            </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Apply Filters</button>
+            <a asp-action="Reports" class="btn btn-outline-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+        <div class="card stat-card bg-white p-3 text-center">
+            <div class="text-muted small">Total</div>
+            <div class="fs-3 fw-bold text-primary">@SumInt("totalSubstitutions")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card stat-card bg-white p-3 text-center">
+            <div class="text-muted small">Successful</div>
+            <div class="fs-3 fw-bold text-success">@SumInt("successfulSubstitutions")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card stat-card bg-white p-3 text-center">
+            <div class="text-muted small">Pending</div>
+            <div class="fs-3 fw-bold text-warning">@SumInt("pendingRequests")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card stat-card bg-white p-3 text-center">
+            <div class="text-muted small">Failed</div>
+            <div class="fs-3 fw-bold text-danger">@SumInt("failedRequests")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card stat-card bg-white p-3 text-center">
+            <div class="text-muted small">Avg Acceptance</div>
+            <div class="fs-3 fw-bold text-info">@(SumDbl("avgAcceptanceSeconds"))s</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card stat-card bg-white p-3 text-center">
+            <div class="text-muted small">Admin Interventions</div>
+            <div class="fs-3 fw-bold text-dark">@SumInt("adminInterventionCount")</div>
+        </div>
+    </div>
+</div>
+
+<!-- 7 Analytics Charts -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold mb-3">1. Daily Substitution Activity</h6>
+            <canvas id="chartDaily" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold mb-3">2. Weekly Substitution Trends</h6>
+            <canvas id="chartWeekly" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold mb-3">3. Monthly Substitution Statistics</h6>
+            <canvas id="chartMonthly" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold mb-3">4. Planned vs Emergency</h6>
+            <canvas id="chartType" height="220"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold mb-3">7. Successful vs Unsuccessful</h6>
+            <canvas id="chartSuccess" height="220"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold mb-3">5. Department-wise Distribution</h6>
+            <canvas id="chartDept" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold mb-3">6. Teacher-wise Substitution Count</h6>
+            <canvas id="chartTeacher" height="140"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Admin Operational Insights -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-lightbulb text-warning me-2"></i>Operational Insights</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <h6 class="fw-bold small text-uppercase text-muted">High-Demand Subjects</h6>
+                <ul class="list-group list-group-flush small">
+                    @if (insights.ValueKind == JsonValueKind.Object && insights.TryGetProperty("topSubjects", out var ts) && ts.GetArrayLength() > 0)
+                    {
+                        foreach (var s in ts.EnumerateArray())
+                        {
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span>@s.GetProperty("subjectName").GetString()</span>
+                                <span class="badge bg-primary">@s.GetProperty("count").GetInt32()</span>
+                            </li>
+                        }
+                    }
+                    else { <li class="list-group-item px-0 text-muted">No data</li> }
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6 class="fw-bold small text-uppercase text-muted">Active Departments</h6>
+                <ul class="list-group list-group-flush small">
+                    @if (insights.ValueKind == JsonValueKind.Object && insights.TryGetProperty("topDepartments", out var td) && td.GetArrayLength() > 0)
+                    {
+                        foreach (var d in td.EnumerateArray())
+                        {
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span>@d.GetProperty("department").GetString()</span>
+                                <span class="badge bg-info text-dark">@d.GetProperty("count").GetInt32()</span>
+                            </li>
+                        }
+                    }
+                    else { <li class="list-group-item px-0 text-muted">No data</li> }
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6 class="fw-bold small text-uppercase text-muted">Frequent Periods</h6>
+                <ul class="list-group list-group-flush small">
+                    @if (insights.ValueKind == JsonValueKind.Object && insights.TryGetProperty("topPeriods", out var tp) && tp.GetArrayLength() > 0)
+                    {
+                        foreach (var p in tp.EnumerateArray())
+                        {
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span>Period @p.GetProperty("periodNumber").GetInt32()</span>
+                                <span class="badge bg-warning text-dark">@p.GetProperty("count").GetInt32()</span>
+                            </li>
+                        }
+                    }
+                    else { <li class="list-group-item px-0 text-muted">No data</li> }
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6 class="fw-bold small text-uppercase text-muted">Most Active Substitutes</h6>
+                <ul class="list-group list-group-flush small">
+                    @if (insights.ValueKind == JsonValueKind.Object && insights.TryGetProperty("topTeachers", out var tt) && tt.GetArrayLength() > 0)
+                    {
+                        foreach (var t in tt.EnumerateArray())
+                        {
+                            <li class="list-group-item d-flex justify-content-between px-0">
+                                <span>@t.GetProperty("teacherName").GetString()</span>
+                                <span class="badge bg-success">@t.GetProperty("count").GetInt32()</span>
+                            </li>
+                        }
+                    }
+                    else { <li class="list-group-item px-0 text-muted">No data</li> }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Teacher Operational Activity Report -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-person-lines-fill text-primary me-2"></i>Teacher Operational Activity Report</h5>
+        <span class="text-muted small">Operational activity metrics (non-evaluative)</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Teacher</th>
+                        <th>Department</th>
+                        <th>Requests Received</th>
+                        <th>Accepted</th>
+                        <th>Rejected</th>
+                        <th>Completed Substitutions</th>
+                        <th>Emergency Handled</th>
+                        <th>Avg Response Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (teacherActivity.ValueKind == JsonValueKind.Object && teacherActivity.TryGetProperty("teachers", out var taRows) && taRows.GetArrayLength() > 0)
+                    {
+                        foreach (var t in taRows.EnumerateArray())
+                        {
+                            <tr>
+                                <td class="fw-semibold">@t.GetProperty("teacherName").GetString() <span class="text-muted small">(@t.GetProperty("employeeCode").GetString())</span></td>
+                                <td><span class="badge bg-dark">@t.GetProperty("department").GetString()</span></td>
+                                <td>@t.GetProperty("requestsReceived").GetInt32()</td>
+                                <td class="text-success fw-semibold">@t.GetProperty("acceptedRequests").GetInt32()</td>
+                                <td class="text-secondary">@t.GetProperty("rejectedRequests").GetInt32()</td>
+                                <td><span class="badge bg-primary">@t.GetProperty("completedSubstitutions").GetInt32()</span></td>
+                                <td><span class="badge bg-danger">@t.GetProperty("emergencyHandled").GetInt32()</span></td>
+                                <td class="small">@(t.GetProperty("avgResponseTimeSeconds").GetDouble())s</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-4">No teacher activity data for selected filters.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Substitution Records -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold">Detailed Substitution Records</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th><th>Date</th><th>Period</th><th>Dept</th><th>Class</th><th>Subject</th>
+                        <th>Original Teacher</th><th>Substitute Teacher</th><th>Type</th><th>Status</th><th>Accepted At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (records.ValueKind == JsonValueKind.Array && records.GetArrayLength() > 0)
+                    {
+                        foreach (var r in records.EnumerateArray())
+                        {
+                            var st = r.GetProperty("assignmentStatus").GetString();
+                            var bc = st == "ASSIGNED" ? "badge-assigned" : st == "PENDING" ? "badge-pending" : "badge-unassigned";
+                            <tr>
+                                <td>#@r.GetProperty("substitutionId").GetInt32()</td>
+                                <td>@r.GetProperty("date").GetString()</td>
+                                <td>P@r.GetProperty("period").GetInt32()</td>
+                                <td>@r.GetProperty("department").GetString()</td>
+                                <td class="fw-semibold">@r.GetProperty("className").GetString()</td>
+                                <td>@r.GetProperty("subjectName").GetString()</td>
+                                <td>@r.GetProperty("originalTeacher").GetString()</td>
+                                <td class="fw-semibold text-success">@r.GetProperty("substituteTeacher").GetString()</td>
+                                <td><span class="badge bg-secondary">@r.GetProperty("substitutionType").GetString()</span></td>
+                                <td><span class="badge @bc">@st</span></td>
+                                <td class="small text-muted">@r.GetProperty("acceptanceTimestamp").GetString()</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="11" class="text-center text-muted py-4">No substitution records match the selected filters.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        const chartsData = @Html.Raw(charts.ValueKind == JsonValueKind.Object ? charts.GetRawText() : "{}");
+
+        if (window.Chart && chartsData) {
+            // 1. Daily
+            const daily = chartsData.dailyActivity || [];
+            new Chart(document.getElementById("chartDaily"), {
+                type: "bar",
+                data: {
+                    labels: daily.map(x => x.label),
+                    datasets: [
+                        { label: "Total", data: daily.map(x => x.total), backgroundColor: "#0d6efd" },
+                        { label: "Assigned", data: daily.map(x => x.assigned), backgroundColor: "#198754" }
+                    ]
+                }
+            });
+
+            // 2. Weekly
+            const weekly = chartsData.weeklyTrends || [];
+            new Chart(document.getElementById("chartWeekly"), {
+                type: "line",
+                data: {
+                    labels: weekly.map(x => x.weekStart),
+                    datasets: [
+                        { label: "Total Requests", data: weekly.map(x => x.total), borderColor: "#0d6efd", tension: 0.3 },
+                        { label: "Assigned", data: weekly.map(x => x.assigned), borderColor: "#198754", tension: 0.3 }
+                    ]
+                }
+            });
+
+            // 3. Monthly
+            const monthly = chartsData.monthlyStats || [];
+            new Chart(document.getElementById("chartMonthly"), {
+                type: "bar",
+                data: {
+                    labels: monthly.map(x => x.month),
+                    datasets: [
+                        { label: "Total", data: monthly.map(x => x.total), backgroundColor: "#6610f2" },
+                        { label: "Assigned", data: monthly.map(x => x.assigned), backgroundColor: "#20c997" }
+                    ]
+                }
+            });
+
+            // 4. Planned vs Emergency
+            const pve = chartsData.plannedVsEmergency || [];
+            new Chart(document.getElementById("chartType"), {
+                type: "doughnut",
+                data: {
+                    labels: pve.map(x => x.label),
+                    datasets: [{ data: pve.map(x => x.count), backgroundColor: ["#0d6efd", "#dc3545", "#fd7e14"] }]
+                }
+            });
+
+            // 7. Success vs Unsuccessful
+            const svu = chartsData.successVsUnsuccessful || [];
+            new Chart(document.getElementById("chartSuccess"), {
+                type: "doughnut",
+                data: {
+                    labels: svu.map(x => x.label),
+                    datasets: [{ data: svu.map(x => x.count), backgroundColor: ["#198754", "#ffc107", "#dc3545"] }]
+                }
+            });
+
+            // 5. Department-wise
+            const dept = chartsData.byDepartment || [];
+            new Chart(document.getElementById("chartDept"), {
+                type: "bar",
+                data: {
+                    labels: dept.map(x => x.department),
+                    datasets: [{ label: "Substitutions", data: dept.map(x => x.count), backgroundColor: "#0dcaf0" }]
+                }
+            });
+
+            // 6. Teacher-wise
+            const tchr = chartsData.byTeacher || [];
+            new Chart(document.getElementById("chartTeacher"), {
+                type: "bar",
+                data: {
+                    labels: tchr.map(x => x.teacherName),
+                    datasets: [{ label: "Accepted Substitutions", data: tchr.map(x => x.count), backgroundColor: "#198754" }]
+                },
+                options: { indexAxis: "y" }
+            });
+        }
+    </script>
+}

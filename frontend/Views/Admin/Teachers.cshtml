@@ -1,0 +1,73 @@
+@{
+    ViewData["Title"] = "Manage Teachers";
+    JsonElement teachers = ViewBag.Teachers is JsonElement je ? je : default;
+    JsonElement depts = ViewBag.Departments is JsonElement de ? de : default;
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">Teachers</h3>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTeacherModal"><i class="bi bi-plus-lg me-1"></i>Add Teacher</button>
+</div>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Code</th><th>Name</th><th>Username</th><th>Email</th><th>Dept</th><th>Designation</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    @if (teachers.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var t in teachers.EnumerateArray())
+                        {
+                            <tr>
+                                <td><span class="badge bg-dark">@t.GetProperty("employeeCode").GetString()</span></td>
+                                <td class="fw-semibold">@t.GetProperty("fullName").GetString()</td>
+                                <td>@t.GetProperty("username").GetString()</td>
+                                <td class="small">@t.GetProperty("email").GetString()</td>
+                                <td>@t.GetProperty("departmentCode").GetString()</td>
+                                <td class="small">@t.GetProperty("designation").GetString()</td>
+                                <td>
+                                    <form method="post" asp-action="DeleteTeacher" class="d-inline" onsubmit="return confirm('Delete this teacher?')">
+                                        <input type="hidden" name="id" value="@t.GetProperty("id").GetInt32()" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addTeacherModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-action="CreateTeacher" class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Add Teacher</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-md-6"><label class="form-label small">Full Name</label><input name="fullName" class="form-control" required /></div>
+                    <div class="col-md-6"><label class="form-label small">Employee Code</label><input name="employeeCode" class="form-control" required /></div>
+                    <div class="col-md-6"><label class="form-label small">Username</label><input name="username" class="form-control" required /></div>
+                    <div class="col-md-6"><label class="form-label small">Password</label><input type="password" name="password" class="form-control" value="Teacher@123" required /></div>
+                    <div class="col-md-12"><label class="form-label small">Email</label><input type="email" name="email" class="form-control" required /></div>
+                    <div class="col-md-6"><label class="form-label small">Department</label>
+                        <select name="departmentId" class="form-select" required>
+                            @if (depts.ValueKind == JsonValueKind.Array)
+                            {
+                                foreach (var d in depts.EnumerateArray())
+                                {
+                                    <option value="@d.GetProperty("id").GetInt32()">@d.GetProperty("code").GetString() - @d.GetProperty("name").GetString()</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label small">Designation</label><input name="designation" class="form-control" value="Assistant Professor" required /></div>
+                    <div class="col-md-12"><label class="form-label small">Phone</label><input name="phone" class="form-control" /></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Create Teacher</button></div>
+        </form>
+    </div>
+</div>

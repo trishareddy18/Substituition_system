@@ -1,0 +1,157 @@
+@{
+    ViewData["Title"] = "Centralized Timetable";
+    JsonElement tt = ViewBag.Timetable is JsonElement je ? je : default;
+    JsonElement teachers = ViewBag.Teachers is JsonElement te ? te : default;
+    JsonElement classes = ViewBag.Classes is JsonElement ce ? ce : default;
+    JsonElement subjects = ViewBag.Subjects is JsonElement se ? se : default;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h3 class="fw-bold mb-0">Centralized Timetable Management</h3>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal"><i class="bi bi-file-earmark-excel me-1"></i>Upload Excel/CSV</button>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addTtModal"><i class="bi bi-plus-lg me-1"></i>Add Entry</button>
+    </div>
+</div>
+
+<form method="get" class="card border-0 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small">Filter by Class</label>
+            <select name="classId" class="form-select form-select-sm">
+                <option value="">All Classes</option>
+                @if (classes.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var c in classes.EnumerateArray())
+                    {
+                        var cid = c.GetProperty("id").GetInt32();
+                        <option value="@cid" selected="@(ViewBag.SelectedClassId != null && (int)ViewBag.SelectedClassId == cid)">@c.GetProperty("className").GetString()</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Filter by Teacher</label>
+            <select name="teacherId" class="form-select form-select-sm">
+                <option value="">All Teachers</option>
+                @if (teachers.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var t in teachers.EnumerateArray())
+                    {
+                        var tid = t.GetProperty("id").GetInt32();
+                        <option value="@tid" selected="@(ViewBag.SelectedTeacherId != null && (int)ViewBag.SelectedTeacherId == tid)">@t.GetProperty("fullName").GetString()</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Overlay Substitutions for Date</label>
+            <input type="date" name="date" value="@ViewBag.SelectedDate" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Apply Filter</button>
+            <a asp-action="Timetable" class="btn btn-outline-secondary btn-sm">Reset</a>
+        </div>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Day</th><th>Period</th><th>Time</th><th>Class</th><th>Subject</th><th>Original Teacher</th><th>Substitute</th><th>Room</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    @if (tt.ValueKind == JsonValueKind.Array && tt.GetArrayLength() > 0)
+                    {
+                        foreach (var item in tt.EnumerateArray())
+                        {
+                            var isSub = item.GetProperty("isSubstituted").GetBoolean();
+                            <tr class="@(isSub ? "table-info" : "")">
+                                <td class="fw-semibold">@item.GetProperty("dayOfWeek").GetString()</td>
+                                <td>P@item.GetProperty("periodNumber").GetInt32()</td>
+                                <td class="small">@item.GetProperty("startTime").GetString() - @item.GetProperty("endTime").GetString()</td>
+                                <td>@item.GetProperty("className").GetString()</td>
+                                <td>@item.GetProperty("subjectName").GetString()</td>
+                                <td>@item.GetProperty("originalTeacherName").GetString()</td>
+                                <td>
+                                    @if (isSub)
+                                    {
+                                        <span class="badge badge-updated">@item.GetProperty("substituteTeacherName").GetString()</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">-</span>
+                                    }
+                                </td>
+                                <td>@item.GetProperty("classroom").GetString()</td>
+                                <td>
+                                    <form method="post" asp-action="DeleteTimetableEntry" class="d-inline">
+                                        <input type="hidden" name="id" value="@item.GetProperty("id").GetInt32()" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="9" class="text-center text-muted py-4">No timetable entries match the filter.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-action="UploadTimetable" enctype="multipart/form-data" class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Upload Timetable (CSV / Excel .xlsx)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <p class="small text-muted">Columns: <code>EmployeeCode, SubjectCode, ClassName, DayOfWeek, PeriodNumber, StartTime, EndTime, Classroom</code></p>
+                <input type="file" name="file" class="form-control" accept=".csv,.xlsx" required />
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-success">Upload &amp; Import</button></div>
+        </form>
+    </div>
+</div>
+
+<!-- Add Entry Modal -->
+<div class="modal fade" id="addTtModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-action="AddTimetableEntry" class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Add Timetable Entry</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-md-6"><label class="form-label small">Teacher</label>
+                        <select name="teacherId" class="form-select" required>
+                            @if (teachers.ValueKind == JsonValueKind.Array) { foreach (var t in teachers.EnumerateArray()) { <option value="@t.GetProperty("id").GetInt32()">@t.GetProperty("fullName").GetString()</option> } }
+                        </select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label small">Class</label>
+                        <select name="classId" class="form-select" required>
+                            @if (classes.ValueKind == JsonValueKind.Array) { foreach (var c in classes.EnumerateArray()) { <option value="@c.GetProperty("id").GetInt32()">@c.GetProperty("className").GetString()</option> } }
+                        </select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label small">Subject</label>
+                        <select name="subjectId" class="form-select" required>
+                            @if (subjects.ValueKind == JsonValueKind.Array) { foreach (var s in subjects.EnumerateArray()) { <option value="@s.GetProperty("id").GetInt32()">@s.GetProperty("subjectName").GetString()</option> } }
+                        </select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label small">Day</label>
+                        <select name="dayOfWeek" class="form-select" required>
+                            <option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4"><label class="form-label small">Period</label><input type="number" name="periodNumber" class="form-control" min="1" max="8" value="1" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Start</label><input name="startTime" class="form-control" value="09:00:00" required /></div>
+                    <div class="col-md-4"><label class="form-label small">End</label><input name="endTime" class="form-control" value="10:00:00" required /></div>
+                    <div class="col-md-12"><label class="form-label small">Classroom</label><input name="classroom" class="form-control" value="CS-301" required /></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Entry</button></div>
+        </form>
+    </div>
+</div>

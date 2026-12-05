@@ -1,0 +1,90 @@
+@{
+    ViewData["Title"] = "Substitution Requests";
+    JsonElement reqs = ViewBag.Requests is JsonElement je ? je : default;
+    JsonElement teachers = ViewBag.Teachers is JsonElement te ? te : default;
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">Substitution Requests</h3>
+    <div class="btn-group btn-group-sm">
+        <a asp-action="SubstitutionRequests" class="btn btn-outline-dark">All</a>
+        <a asp-action="SubstitutionRequests" asp-route-status="PENDING" class="btn btn-outline-warning">Pending</a>
+        <a asp-action="SubstitutionRequests" asp-route-status="ASSIGNED" class="btn btn-outline-success">Assigned</a>
+        <a asp-action="SubstitutionRequests" asp-route-status="UNASSIGNED" class="btn btn-outline-danger">Unassigned</a>
+    </div>
+</div>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>ID</th><th>Date &amp; Period</th><th>Class / Subject</th><th>Original</th><th>Assigned Substitute</th><th>Type</th><th>Status</th><th>Admin Action</th></tr>
+                </thead>
+                <tbody>
+                    @if (reqs.ValueKind == JsonValueKind.Array && reqs.GetArrayLength() > 0)
+                    {
+                        foreach (var r in reqs.EnumerateArray())
+                        {
+                            var status = r.GetProperty("status").GetString();
+                            var badgeClass = status == "ASSIGNED" ? "badge-assigned" : status == "PENDING" ? "badge-pending" : "badge-unassigned";
+                            var rid = r.GetProperty("id").GetInt32();
+                            <tr>
+                                <td>#@rid</td>
+                                <td class="small"><strong>@r.GetProperty("substitutionDate").GetString()</strong><br />P@r.GetProperty("periodNumber").GetInt32() (@r.GetProperty("startTime").GetString())</td>
+                                <td class="small"><strong>@r.GetProperty("className").GetString()</strong><br />@r.GetProperty("subjectName").GetString()</td>
+                                <td>@r.GetProperty("originalTeacherName").GetString()</td>
+                                <td class="fw-semibold text-success">@(r.GetProperty("assignedTeacherName").ValueKind == JsonValueKind.String ? r.GetProperty("assignedTeacherName").GetString() : "-")</td>
+                                <td><span class="badge bg-secondary">@r.GetProperty("requestType").GetString()</span></td>
+                                <td><span class="badge @badgeClass">@status</span></td>
+                                <td>
+                                    <button type="button" class="btn btn-outline-primary btn-sm"
+                                            onclick="openManualModal(@rid, @(status == "ASSIGNED" ? "true" : "false"))">
+                                        @(status == "ASSIGNED" ? "Override" : "Manual Assign")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-4">No substitution requests found.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="manualAssignModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-action="ManualAssign" class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Manual Teacher Assignment / Override</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" name="requestId" id="maRequestId" />
+                <input type="hidden" name="isOverride" id="maIsOverride" />
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Select Substitute Teacher</label>
+                    <select name="newTeacherId" class="form-select" required>
+                        @if (teachers.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var t in teachers.EnumerateArray())
+                            {
+                                <option value="@t.GetProperty("id").GetInt32()">@t.GetProperty("fullName").GetString() (@t.GetProperty("departmentCode").GetString())</option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Confirm Assignment</button></div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openManualModal(reqId, isOverride) {
+            document.getElementById('maRequestId').value = reqId;
+            document.getElementById('maIsOverride').value = isOverride;
+            new bootstrap.Modal(document.getElementById('manualAssignModal')).show();
+        }
+    </script>
+}

@@ -1,0 +1,146 @@
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    JsonElement stats = ViewBag.Stats is JsonElement je ? je : default;
+    int GetInt(string prop) => stats.ValueKind == JsonValueKind.Object && stats.TryGetProperty(prop, out var v) ? v.GetInt32() : 0;
+    double GetDouble(string prop) => stats.ValueKind == JsonValueKind.Object && stats.TryGetProperty(prop, out var v) ? v.GetDouble() : 0;
+    var avgSec = GetDouble("avgAcceptanceSeconds");
+    var avgFormatted = avgSec >= 60 ? $"{Math.Floor(avgSec / 60)}m {Math.Round(avgSec % 60)}s" : $"{avgSec}s";
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">Admin Analytics Dashboard</h3>
+    <div class="d-flex gap-2">
+        <a asp-action="Reports" class="btn btn-primary btn-sm"><i class="bi bi-bar-chart-line me-1"></i>Full Analytics &amp; Reports</a>
+        <a asp-action="History" class="btn btn-outline-dark btn-sm"><i class="bi bi-clock-history me-1"></i>Substitution History</a>
+    </div>
+</div>
+
+<!-- Row 1: Primary Substitution KPIs -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100 border-start border-4 border-primary">
+            <div class="text-muted small">Total Substitutions</div>
+            <div class="fs-2 fw-bold text-primary">@GetInt("totalSubstitutions")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100 border-start border-4 border-success">
+            <div class="text-muted small">Successful Substitutions</div>
+            <div class="fs-2 fw-bold text-success">@GetInt("successfulSubstitutions")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100 border-start border-4 border-warning">
+            <div class="text-muted small">Pending Requests</div>
+            <div class="fs-2 fw-bold text-warning">@GetInt("pendingRequests")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100 border-start border-4 border-danger">
+            <div class="text-muted small">Failed Requests</div>
+            <div class="fs-2 fw-bold text-danger">@GetInt("failedSubstitutions")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100 border-start border-4 border-info">
+            <div class="text-muted small">Avg Acceptance Time</div>
+            <div class="fs-2 fw-bold text-info">@avgFormatted</div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 2: Breakdown & Institution KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100">
+            <div class="text-muted small">Emergency Substitutions</div>
+            <div class="fs-2 fw-bold text-danger">@GetInt("emergencySubstitutions")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100">
+            <div class="text-muted small">Planned Substitutions</div>
+            <div class="fs-2 fw-bold text-primary">@GetInt("plannedSubstitutions")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100">
+            <div class="text-muted small">Re-substitutions</div>
+            <div class="fs-2 fw-bold text-secondary">@GetInt("resubstitutionCount")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100">
+            <div class="text-muted small">Unassigned Classes</div>
+            <div class="fs-2 fw-bold text-danger">@GetInt("unassignedClasses")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+        <div class="card stat-card bg-white p-3 h-100">
+            <div class="text-muted small">Teachers Absent Today</div>
+            <div class="fs-2 fw-bold text-warning">@GetInt("teachersAbsentToday")</div>
+        </div>
+    </div>
+</div>
+
+<!-- Institution Overview Strip -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card bg-white p-3 d-flex flex-row justify-content-between align-items-center">
+            <span class="text-muted small fw-semibold">Total Teachers</span>
+            <span class="fs-4 fw-bold text-dark">@GetInt("totalTeachers")</span>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card bg-white p-3 d-flex flex-row justify-content-between align-items-center">
+            <span class="text-muted small fw-semibold">Total Students</span>
+            <span class="fs-4 fw-bold text-dark">@GetInt("totalStudents")</span>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card bg-white p-3 d-flex flex-row justify-content-between align-items-center">
+            <span class="text-muted small fw-semibold">Total Classes</span>
+            <span class="fs-4 fw-bold text-dark">@GetInt("totalClasses")</span>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold">Recent Substitution Requests</h5>
+        <a asp-action="SubstitutionRequests" class="btn btn-outline-primary btn-sm">View All</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>ID</th><th>Date</th><th>Period</th><th>Class</th><th>Subject</th><th>Original</th><th>Substitute</th><th>Type</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    @if (stats.ValueKind == JsonValueKind.Object && stats.TryGetProperty("recentRequests", out var rr) && rr.GetArrayLength() > 0)
+                    {
+                        foreach (var r in rr.EnumerateArray())
+                        {
+                            var status = r.GetProperty("status").GetString();
+                            var badgeClass = status == "ASSIGNED" ? "badge-assigned" : status == "PENDING" ? "badge-pending" : "badge-unassigned";
+                            <tr>
+                                <td>#@r.GetProperty("id").GetInt32()</td>
+                                <td>@r.GetProperty("substitutionDate").GetString()</td>
+                                <td>P@r.GetProperty("periodNumber").GetInt32()</td>
+                                <td class="fw-semibold">@r.GetProperty("className").GetString()</td>
+                                <td>@r.GetProperty("subjectName").GetString()</td>
+                                <td>@r.GetProperty("originalTeacher").GetString()</td>
+                                <td>@(r.GetProperty("assignedTeacher").ValueKind == JsonValueKind.String ? r.GetProperty("assignedTeacher").GetString() : "-")</td>
+                                <td><span class="badge bg-secondary">@r.GetProperty("requestType").GetString()</span></td>
+                                <td><span class="badge @badgeClass">@status</span></td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="9" class="text-center text-muted py-4">No substitution requests yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

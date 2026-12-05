@@ -1,0 +1,230 @@
+@inject IConfiguration Config
+@{
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+    var fullName = User.FindFirst("full_name")?.Value ?? User.Identity?.Name ?? "User";
+    var jwt = User.FindFirst("jwt")?.Value ?? "";
+    var apiBase = Environment.GetEnvironmentVariable("PUBLIC_API_BASE_URL") ?? Config["ApiBaseUrl"] ?? "http://127.0.0.1:5100";
+    var isAuth = User.Identity?.IsAuthenticated == true;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Smart Class Substitution</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        .sidebar { min-height: calc(100vh - 56px); background: #1e293b; color: #cbd5e1; width: 245px; flex-shrink: 0; }
+        .sidebar .nav-link { color: #cbd5e1; padding: .6rem 1rem; border-radius: .375rem; margin: 2px 8px; font-size: .92rem; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background: #334155; color: #fff; }
+        .sidebar .nav-section { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: #94a3b8; padding: .75rem 1rem .25rem; }
+        .stat-card { border: none; border-radius: .75rem; box-shadow: 0 2px 8px rgba(0,0,0,.05); transition: transform .15s; }
+        .stat-card:hover { transform: translateY(-2px); }
+        .badge-assigned { background-color: #198754 !important; color: #fff; }
+        .badge-pending { background-color: #ffc107 !important; color: #000; }
+        .badge-urgent, .badge-unassigned { background-color: #dc3545 !important; color: #fff; }
+        .badge-updated { background-color: #0d6efd !important; color: #fff; }
+        .notif-dropdown { width: 360px; max-height: 420px; overflow-y: auto; }
+        .toast-container { z-index: 1090; }
+        @@media (max-width: 768px) { .sidebar { width: 100%; min-height: auto; } }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark px-3 shadow-sm">
+    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
+        <i class="bi bi-arrow-left-right text-info"></i>
+        <span>SmartSub</span>
+    </a>
+    @if (isAuth)
+    {
+        <div class="ms-auto d-flex align-items-center gap-3">
+            <!-- Notification Bell -->
+            <div class="dropdown">
+                <button class="btn btn-outline-light btn-sm position-relative" type="button" id="notifBellBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-bell-fill"></i>
+                    <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end notif-dropdown shadow p-0" aria-labelledby="notifBellBtn">
+                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
+                        <strong class="small">Notifications</strong>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="markAllRead()">Mark all read</button>
+                    </div>
+                    <div id="notifList" class="list-group list-group-flush">
+                        <div class="p-3 text-center text-muted small">Loading...</div>
+                    </div>
+                </div>
+            </div>
+
+            <span class="text-light small d-none d-md-inline">
+                <i class="bi bi-person-circle me-1"></i>@fullName
+                <span class="badge bg-info text-dark ms-1">@role</span>
+            </span>
+
+            <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </form>
+        </div>
+    }
+</nav>
+
+<div class="d-flex flex-column flex-md-row">
+    @if (isAuth)
+    {
+        <aside class="sidebar py-3">
+            @if (role == "ADMIN")
+            {
+                <div class="nav-section">Overview</div>
+                <a class="nav-link" asp-controller="Admin" asp-action="Dashboard"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+                <div class="nav-section">Management</div>
+                <a class="nav-link" asp-controller="Admin" asp-action="Teachers"><i class="bi bi-person-workspace me-2"></i>Teachers</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="Students"><i class="bi bi-people me-2"></i>Students</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="Departments"><i class="bi bi-building me-2"></i>Departments</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="Classes"><i class="bi bi-door-open me-2"></i>Classes</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="Subjects"><i class="bi bi-book me-2"></i>Subjects</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="Timetable"><i class="bi bi-calendar3 me-2"></i>Timetable</a>
+                <div class="nav-section">Substitutions</div>
+                <a class="nav-link" asp-controller="Admin" asp-action="AbsenceManagement"><i class="bi bi-calendar-x me-2"></i>Absence Management</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="SubstitutionRequests"><i class="bi bi-arrow-repeat me-2"></i>Substitution Requests</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="EmergencyRequests"><i class="bi bi-exclamation-triangle me-2 text-danger"></i>Emergency Requests</a>
+                <div class="nav-section">System</div>
+                <a class="nav-link" asp-controller="Admin" asp-action="Notifications"><i class="bi bi-bell me-2"></i>Notifications</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="Reports"><i class="bi bi-bar-chart-line me-2"></i>Reports &amp; Analytics</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="History"><i class="bi bi-clock-history me-2"></i>Substitution History</a>
+                <a class="nav-link" asp-controller="Admin" asp-action="Settings"><i class="bi bi-gear me-2"></i>Settings</a>
+            }
+            else if (role == "TEACHER")
+            {
+                <div class="nav-section">Teacher Portal</div>
+                <a class="nav-link" asp-controller="Teacher" asp-action="Dashboard"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+                <a class="nav-link" asp-controller="Teacher" asp-action="Timetable"><i class="bi bi-calendar-week me-2"></i>My Timetable</a>
+                <a class="nav-link" asp-controller="Teacher" asp-action="History"><i class="bi bi-clock-history me-2"></i>Substitution History</a>
+            }
+            else if (role == "STUDENT")
+            {
+                <div class="nav-section">Student Portal</div>
+                <a class="nav-link" asp-controller="Student" asp-action="Dashboard"><i class="bi bi-speedometer2 me-2"></i>Today's Dashboard</a>
+                <a class="nav-link" asp-controller="Student" asp-action="WeeklyTimetable"><i class="bi bi-calendar-week me-2"></i>Weekly Timetable</a>
+            }
+        </aside>
+    }
+
+    <main class="flex-grow-1 p-4">
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-octagon-fill me-2"></i>@TempData["Error"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+        @RenderBody()
+    </main>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+@if (isAuth)
+{
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        const API_BASE = "@apiBase";
+        const JWT_TOKEN = "@jwt";
+
+        async function loadNotifications() {
+            try {
+                const res = await fetch(`${API_BASE}/api/notification?limit=20`, {
+                    headers: { "Authorization": `Bearer ${JWT_TOKEN}` }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const badge = document.getElementById("notifBadge");
+                if (data.unreadCount > 0) {
+                    badge.textContent = data.unreadCount;
+                    badge.classList.remove("d-none");
+                } else {
+                    badge.classList.add("d-none");
+                }
+                const list = document.getElementById("notifList");
+                if (!data.notifications || data.notifications.length === 0) {
+                    list.innerHTML = '<div class="p-3 text-center text-muted small">No notifications yet.</div>';
+                    return;
+                }
+                list.innerHTML = data.notifications.map(n => `
+                    <div class="list-group-item ${n.isRead ? '' : 'bg-light fw-semibold'}" onclick="markRead(${n.id})" style="cursor:pointer">
+                        <div class="d-flex justify-content-between">
+                            <span class="small ${n.priority === 'URGENT' ? 'text-danger fw-bold' : 'text-primary'}">${n.title}</span>
+                            <small class="text-muted">${new Date(n.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</small>
+                        </div>
+                        <div class="small text-secondary mt-1">${n.message}</div>
+                    </div>
+                `).join("");
+            } catch (e) { console.debug("Notification fetch skipped:", e); }
+        }
+
+        async function markRead(id) {
+            await fetch(`${API_BASE}/api/notification/${id}/read`, {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${JWT_TOKEN}` }
+            });
+            loadNotifications();
+        }
+
+        async function markAllRead() {
+            await fetch(`${API_BASE}/api/notification/read-all`, {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${JWT_TOKEN}` }
+            });
+            loadNotifications();
+        }
+
+        function showToast(title, message, priority) {
+            const container = document.getElementById("toastContainer");
+            const bg = priority === "URGENT" ? "text-bg-danger" : (priority === "HIGH" ? "text-bg-primary" : "text-bg-dark");
+            const el = document.createElement("div");
+            el.className = `toast align-items-center ${bg} border-0 show mb-2`;
+            el.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body"><strong>${title}</strong><br/><span class="small">${message}</span></div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>`;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 8000);
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            loadNotifications();
+            if (window.signalR) {
+                const conn = new signalR.HubConnectionBuilder()
+                    .withUrl(`${API_BASE}/hubs/notifications`, { accessTokenFactory: () => JWT_TOKEN })
+                    .withAutomaticReconnect()
+                    .build();
+
+                conn.on("ReceiveNotification", (n) => {
+                    showToast(n.title, n.message, n.priority);
+                    loadNotifications();
+                });
+                conn.on("TimetableUpdated", () => {
+                    setTimeout(() => location.reload(), 1200);
+                });
+                conn.on("RequestsUpdated", () => {
+                    loadNotifications();
+                });
+                conn.start().catch(err => console.debug("SignalR connection info:", err));
+            }
+        });
+    </script>
+}
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

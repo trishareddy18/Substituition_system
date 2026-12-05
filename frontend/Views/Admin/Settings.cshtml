@@ -1,0 +1,31 @@
+@{
+    ViewData["Title"] = "System Settings";
+    JsonElement settings = ViewBag.Settings is JsonElement je ? je : default;
+}
+<h3 class="fw-bold mb-4">Substitution Engine Settings</h3>
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        @if (settings.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var s in settings.EnumerateArray())
+            {
+                var key = s.GetProperty("settingKey").GetString();
+                var val = s.GetProperty("settingValue").GetString();
+                var desc = s.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : "";
+                <form method="post" asp-action="UpdateSetting" class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+                    <input type="hidden" name="settingKey" value="@key" />
+                    <div class="col-md-5">
+                        <div class="fw-semibold">@key</div>
+                        <div class="small text-muted">@desc</div>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="settingValue" value="@val" class="form-control" required />
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                    </div>
+                </form>
+            }
+        }
+    </div>
+</div>

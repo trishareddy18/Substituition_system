@@ -1,0 +1,36 @@
+@{
+    ViewData["Title"] = "Weekly Timetable";
+    JsonElement entries = ViewBag.Entries is JsonElement je ? je : default;
+}
+<h3 class="fw-bold mb-4">Weekly Class Timetable</h3>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Day</th><th>Period</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th></tr>
+                </thead>
+                <tbody>
+                    @if (entries.ValueKind == JsonValueKind.Array && entries.GetArrayLength() > 0)
+                    {
+                        foreach (var e in entries.EnumerateArray())
+                        {
+                            <tr>
+                                <td class="fw-semibold">@e.GetProperty("dayOfWeek").GetString()</td>
+                                <td>P@e.GetProperty("periodNumber").GetInt32()</td>
+                                <td class="small">@e.GetProperty("startTime").GetString() - @e.GetProperty("endTime").GetString()</td>
+                                <td>@e.GetProperty("subjectName").GetString()</td>
+                                <td>@e.GetProperty("teacherName").GetString()</td>
+                                <td>@e.GetProperty("classroom").GetString()</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No timetable entries found.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

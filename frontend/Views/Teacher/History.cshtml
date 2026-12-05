@@ -1,0 +1,38 @@
+@{
+    ViewData["Title"] = "Substitution History";
+    JsonElement history = ViewBag.History is JsonElement je ? je : default;
+}
+<h3 class="fw-bold mb-4">My Substitution History</h3>
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Timestamp</th><th>Date</th><th>Period</th><th>Class</th><th>Subject</th><th>Type</th><th>Action</th><th>Details</th></tr>
+                </thead>
+                <tbody>
+                    @if (history.ValueKind == JsonValueKind.Array && history.GetArrayLength() > 0)
+                    {
+                        foreach (var h in history.EnumerateArray())
+                        {
+                            <tr>
+                                <td class="small text-muted">@h.GetProperty("actionTimestamp").GetString()</td>
+                                <td>@h.GetProperty("substitutionDate").GetString()</td>
+                                <td>P@h.GetProperty("periodNumber").GetInt32()</td>
+                                <td>@h.GetProperty("className").GetString()</td>
+                                <td>@h.GetProperty("subjectName").GetString()</td>
+                                <td><span class="badge bg-secondary">@h.GetProperty("requestType").GetString()</span></td>
+                                <td><span class="badge bg-info text-dark">@h.GetProperty("action").GetString()</span></td>
+                                <td class="small">@h.GetProperty("details").GetString()</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-4">No history records yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

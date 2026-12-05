@@ -1,0 +1,39 @@
+@{
+    ViewData["Title"] = "Subjects";
+    JsonElement subjects = ViewBag.Subjects is JsonElement je ? je : default;
+    JsonElement depts = ViewBag.Departments is JsonElement de ? de : default;
+}
+<h3 class="fw-bold mb-4">Subjects</h3>
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold mb-3">Add Subject</h6>
+            <form method="post" asp-action="CreateSubject">
+                <div class="mb-2"><label class="form-label small">Subject Code</label><input name="subjectCode" class="form-control" required placeholder="CS701" /></div>
+                <div class="mb-2"><label class="form-label small">Subject Name</label><input name="subjectName" class="form-control" required placeholder="Distributed Systems" /></div>
+                <div class="mb-3"><label class="form-label small">Department</label>
+                    <select name="departmentId" class="form-select">
+                        @if (depts.ValueKind == JsonValueKind.Array) { foreach (var d in depts.EnumerateArray()) { <option value="@d.GetProperty("id").GetInt32()">@d.GetProperty("code").GetString()</option> } }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Add Subject</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm">
+            <table class="table table-hover mb-0">
+                <thead class="table-light"><tr><th>Code</th><th>Subject Name</th></tr></thead>
+                <tbody>
+                    @if (subjects.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var s in subjects.EnumerateArray())
+                        {
+                            <tr><td><span class="badge bg-info text-dark">@s.GetProperty("subjectCode").GetString()</span></td><td class="fw-semibold">@s.GetProperty("subjectName").GetString()</td></tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

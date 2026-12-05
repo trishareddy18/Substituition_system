@@ -1,0 +1,117 @@
+@{
+    ViewData["Title"] = "Student Dashboard";
+    JsonElement dash = ViewBag.Dashboard is JsonElement je ? je : default;
+    var hasDash = dash.ValueKind == JsonValueKind.Object;
+    var className = hasDash && dash.TryGetProperty("className", out var cn) ? cn.GetString() : "";
+    var targetDate = hasDash && dash.TryGetProperty("targetDate", out var td) ? td.GetString() : DateTime.Today.ToString("yyyy-MM-dd");
+    var dayName = hasDash && dash.TryGetProperty("dayName", out var dn) ? dn.GetString() : DateTime.Today.DayOfWeek.ToString();
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-0">Student Dashboard — <span class="text-primary">@className</span></h3>
+        <span class="text-muted small">@dayName, @targetDate</span>
+    </div>
+    <form method="get" class="d-flex gap-2">
+        <input type="date" name="date" value="@targetDate" class="form-control form-control-sm" />
+        <button type="submit" class="btn btn-primary btn-sm">View Date</button>
+    </form>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-calendar-check text-primary me-2"></i>Today's Class Timetable</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Period</th><th>Time</th><th>Subject</th><th>Room</th><th>Faculty</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    @if (hasDash && dash.TryGetProperty("todayTimetable", out var tt) && tt.GetArrayLength() > 0)
+                    {
+                        foreach (var item in tt.EnumerateArray())
+                        {
+                            var isSub = item.GetProperty("isSubstituted").GetBoolean();
+                            var subStatus = item.GetProperty("substitutionStatus").GetString();
+                            <tr class="@(isSub ? "table-info" : "")">
+                                <td><span class="badge bg-dark">P@item.GetProperty("periodNumber").GetInt32()</span></td>
+                                <td class="small">@item.GetProperty("startTime").GetString() - @item.GetProperty("endTime").GetString()</td>
+                                <td class="fw-semibold">@item.GetProperty("subjectName").GetString()</td>
+                                <td>@item.GetProperty("classroom").GetString()</td>
+                                <td>
+                                    @if (isSub)
+                                    {
+                                        <span class="fw-bold text-primary">@item.GetProperty("substituteTeacherName").GetString()</span>
+                                        <div class="small text-muted text-decoration-line-through">@item.GetProperty("originalTeacherName").GetString()</div>
+                                    }
+                                    else
+                                    {
+                                        @item.GetProperty("originalTeacherName").GetString()
+                                    }
+                                </td>
+                                <td>
+                                    @if (isSub)
+                                    {
+                                        <span class="badge badge-updated">Substitute Assigned</span>
+                                    }
+                                    else if (subStatus == "PENDING")
+                                    {
+                                        <span class="badge badge-pending">Finding Substitute</span>
+                                    }
+                                    else if (subStatus == "UNASSIGNED")
+                                    {
+                                        <span class="badge badge-unassigned">Unassigned</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-assigned">Regular</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No classes scheduled for this date.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-arrow-repeat text-info me-2"></i>Recent Timetable Changes</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Date</th><th>Period</th><th>Subject</th><th>Original Teacher</th><th>Substitute Teacher</th><th>Room</th></tr>
+                </thead>
+                <tbody>
+                    @if (hasDash && dash.TryGetProperty("recentChanges", out var rc) && rc.GetArrayLength() > 0)
+                    {
+                        foreach (var c in rc.EnumerateArray())
+                        {
+                            <tr>
+                                <td>@c.GetProperty("substitutionDate").GetString()</td>
+                                <td>P@c.GetProperty("periodNumber").GetInt32()</td>
+                                <td>@c.GetProperty("subjectName").GetString()</td>
+                                <td>@c.GetProperty("originalTeacherName").GetString()</td>
+                                <td class="fw-bold text-success">@c.GetProperty("substituteTeacherName").GetString()</td>
+                                <td>@c.GetProperty("classroom").GetString()</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-3">No recent substitution changes.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
